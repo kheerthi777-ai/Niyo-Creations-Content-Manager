@@ -1,7 +1,7 @@
 import { brand } from "./brand";
 
 // Background image generation. The image fills the photo area of the post, which is roughly 3:2.
-// Providers are tried in order (IMAGE_PROVIDERS, default "pollinations,gemini"; add "cloudflare" with its keys if wanted); a provider
+// Providers are tried in order (IMAGE_PROVIDERS, default "cloudflare,pollinations,gemini"; Cloudflare is skipped until its keys are set); a provider
 // without credentials is skipped, and if one fails (for example Gemini's free tier has no image quota)
 // the next one is tried.
 //   cloudflare:   Cloudflare Workers AI, FLUX.1 schnell. Free daily allowance. Needs CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN.
@@ -24,7 +24,7 @@ const providers: Record<string, Provider> = {
 };
 
 function activeProviders(): Provider[] {
-  const order = (process.env.IMAGE_PROVIDERS || "pollinations,gemini")
+  const order = (process.env.IMAGE_PROVIDERS || "cloudflare,pollinations,gemini")
     .split(",")
     .map((s) => s.trim().toLowerCase());
   return order.map((k) => providers[k]).filter((p): p is Provider => Boolean(p && p.configured()));
