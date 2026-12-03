@@ -15,9 +15,7 @@ Instagram scheduling is the next step (Meta Graph API plus a Vercel cron job). T
 
 1. Import this GitHub repo at vercel.com/new. The defaults are fine.
 2. In the Vercel project, open **Storage**, create a **Blob** store and connect it. This sets `BLOB_READ_WRITE_TOKEN`.
-3. Under **Settings → Environment Variables**, add:
-   - `APP_PASSWORD`: any password. The browser asks for it once (any username works).
-   - `GEMINI_API_KEY`: from aistudio.google.com/apikey. Without it, posts show a branded placeholder instead of an AI image.
+3. Under **Settings → Environment Variables**, add `GEMINI_API_KEY`: from aistudio.google.com/apikey. Without it, posts show a branded placeholder instead of an AI image.
 4. Redeploy, then open the site on your phone and use "Add to Home Screen" for an app-like icon.
 
 ## Run it locally
