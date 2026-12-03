@@ -1,11 +1,77 @@
 import { brand } from "./brand";
 
-// Background image generation with Google's Gemini image model ("Nano Banana").
-// The image fills the photo area of the post, which is roughly 3:2.
+// Background image generation. The image fills the photo area of the post, which is roughly 3:2.
+// Providers are tried in order (IMAGE_PROVIDERS, default "pollinations,gemini"; add "cloudflare" with its keys if wanted); a provider
+// without credentials is skipped, and if one fails (for example Gemini's free tier has no image quota)
+// the next one is tried.
+//   cloudflare:   Cloudflare Workers AI, FLUX.1 schnell. Free daily allowance. Needs CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN.
+//   gemini:       Google Gemini image model ("Nano Banana"). Needs GEMINI_API_KEY with billing enabled.
+//   pollinations: image.pollinations.ai, free, no key. Community service, can be slow.
 
-export const imageGenConfigured = () => Boolean(process.env.GEMINI_API_KEY);
+type Img = { data: Buffer; contentType: string };
+type Provider = { name: string; configured: () => boolean; run: (prompt: string) => Promise<Img> };
 
-export async function generateBackground(prompt: string): Promise<{ data: Buffer; contentType: string }> {
+const fullPrompt = (prompt: string) => `${prompt}\n\n${brand.imageStyle}`;
+
+const providers: Record<string, Provider> = {
+  cloudflare: {
+    name: "Cloudflare Workers AI",
+    configured: () => Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+    run: generateWithCloudflare,
+  },
+  gemini: { name: "Gemini", configured: () => Boolean(process.env.GEMINI_API_KEY), run: generateWithGemini },
+  pollinations: { name: "Pollinations", configured: () => true, run: generateWithPollinations },
+};
+
+function activeProviders(): Provider[] {
+  const order = (process.env.IMAGE_PROVIDERS || "pollinations,gemini")
+    .split(",")
+    .map((s) => s.trim().toLowerCase());
+  return order.map((k) => providers[k]).filter((p): p is Provider => Boolean(p && p.configured()));
+}
+
+export const imageGenConfigured = () => activeProviders().length > 0;
+export const imageProviderNames = () => activeProviders().map((p) => p.name);
+
+export async function generateBackground(prompt: string): Promise<Img> {
+  const errors: string[] = [];
+  for (const p of activeProviders()) {
+    try {
+      return await p.run(prompt);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error(`Image provider ${p.name} failed:`, msg.slice(0, 500));
+      errors.push(`${p.name}: ${msg.split("\n")[0].slice(0, 200)}`);
+    }
+  }
+  throw new Error(errors.length ? errors.join(" | ") : "No image service is set up.");
+}
+
+async function generateWithCloudflare(prompt: string): Promise<Img> {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const res = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: fullPrompt(prompt).slice(0, 2048), steps: 8 }),
+    },
+  );
+  const json = await res.json().catch(() => ({}));
+  const image: string | undefined = json?.result?.image;
+  if (!res.ok || !image) throw new Error(json?.errors?.[0]?.message || `Cloudflare returned ${res.status}`);
+  return { data: Buffer.from(image, "base64"), contentType: "image/jpeg" };
+}
+
+async function generateWithPollinations(prompt: string): Promise<Img> {
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt(prompt).slice(0, 1500))}?width=1536&height=1024&nologo=true&model=flux&seed=${Math.floor(Math.random() * 1e6)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(50_000) });
+  const type = res.headers.get("content-type") || "";
+  if (!res.ok || !type.startsWith("image/")) throw new Error(`Pollinations returned ${res.status}`);
+  return { data: Buffer.from(await res.arrayBuffer()), contentType: type };
+}
+
+async function generateWithGemini(prompt: string): Promise<Img> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set, so images can't be generated yet.");
   const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
@@ -13,7 +79,7 @@ export async function generateBackground(prompt: string): Promise<{ data: Buffer
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `${prompt}\n\n${brand.imageStyle}` }] }],
+      contents: [{ parts: [{ text: fullPrompt(prompt) }] }],
       generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "3:2" } },
     }),
   });

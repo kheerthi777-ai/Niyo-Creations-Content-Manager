@@ -5,7 +5,7 @@ Turns Niraamaya's monthly content calendar into on-brand Instagram single-image 
 ## What it does
 
 1. **Load a calendar.** Upload the month's Excel (.xlsx) or CSV file, or paste a Google Sheets link shared as "anyone with the link". Columns are matched by name, so the Niyo playbook layout (Day, Phase, Platform, Format, Concept & Hook, Content (Caption), Hashtags, Script (VO/Text), Image Prompt) works as it is. By default only Instagram rows with Format "Post" are loaded.
-2. **Generate backgrounds.** Each post's Image Prompt is sent to Google's Gemini image model ("Nano Banana"), with the brand palette and a "no text in the image" rule added.
+2. **Generate backgrounds.** Each post's Image Prompt, plus the brand palette and a "no text in the image" rule, goes to the first image service that works: Pollinations (free, no key needed), then Google Gemini ("Nano Banana", needs billing) as the backup. Cloudflare Workers AI is also built in; add its keys and list it in `IMAGE_PROVIDERS` to use it.
 3. **Render the post.** `app/api/render/[id]` draws the 1080×1350 post: brand frame, wordmark, label, headline (last words in italic indigo), supporting line, CTA button, tagline and handle. Colors and defaults live in `lib/brand.ts`.
 4. **Review.** Each post has a page where you can edit any text, get a new image, approve it, download the PNG and copy the caption with hashtags. Edits are never overwritten by re-uploading the calendar.
 

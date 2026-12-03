@@ -2,7 +2,7 @@ import { generateBackground } from "@/lib/imagegen";
 import { deleteImage, getPost, saveImage, savePost } from "@/lib/store";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 // Generates (or regenerates) the background image from the post's image prompt.
 export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
