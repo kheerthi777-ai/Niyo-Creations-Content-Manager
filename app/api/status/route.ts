@@ -1,7 +1,12 @@
-import { imageGenConfigured } from "@/lib/imagegen";
+import { checkImageModel, imageGenConfigured } from "@/lib/imagegen";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return Response.json({ imageGen: imageGenConfigured(), cloudStorage: Boolean(process.env.BLOB_READ_WRITE_TOKEN) });
+// Add ?check=gemini to also confirm the Gemini key and model name work (no image is generated).
+export async function GET(req: Request) {
+  const base = { imageGen: imageGenConfigured(), cloudStorage: Boolean(process.env.BLOB_READ_WRITE_TOKEN) };
+  if (new URL(req.url).searchParams.get("check") === "gemini") {
+    return Response.json({ ...base, gemini: await checkImageModel() });
+  }
+  return Response.json(base);
 }

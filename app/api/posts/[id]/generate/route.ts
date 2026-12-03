@@ -18,6 +18,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     await deleteImage(old);
     return Response.json(post);
   } catch (e) {
+    console.error("Image generation failed for", post.id, e instanceof Error ? e.message : e);
     return Response.json({ error: e instanceof Error ? e.message : "Image generation failed" }, { status: 502 });
   }
 }

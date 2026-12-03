@@ -18,9 +18,28 @@ export async function generateBackground(prompt: string): Promise<{ data: Buffer
     }),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error?.message || `Gemini returned ${res.status}`);
+  if (!res.ok) {
+    console.error("Gemini image error", res.status, JSON.stringify(json?.error ?? json).slice(0, 500));
+    throw new Error(json?.error?.message || `Gemini returned ${res.status}`);
+  }
   const parts: { inlineData?: { mimeType: string; data: string } }[] = json?.candidates?.[0]?.content?.parts ?? [];
   const img = parts.find((p) => p.inlineData?.data)?.inlineData;
-  if (!img) throw new Error("Gemini returned no image. Try rewording the prompt.");
+  if (!img) {
+    console.error("Gemini returned no image", JSON.stringify(json).slice(0, 500));
+    throw new Error("Gemini returned no image. Try rewording the prompt.");
+  }
   return { data: Buffer.from(img.data, "base64"), contentType: img.mimeType || "image/png" };
+}
+
+/** Cheap check (no image is generated): confirms the key works and the model name exists. */
+export async function checkImageModel(): Promise<{ ok: boolean; model: string; message: string }> {
+  const key = process.env.GEMINI_API_KEY;
+  const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+  if (!key) return { ok: false, model, message: "GEMINI_API_KEY is not set." };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, {
+    headers: { "x-goog-api-key": key },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, model, message: json?.error?.message || `Gemini returned ${res.status}` };
+  return { ok: true, model, message: `Key works and ${json?.displayName || model} is available.` };
 }
