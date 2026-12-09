@@ -410,3 +410,5 @@ input[type="range"] { width: 100%; accent-color: var(--marigold); }
 @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, 1fr); gap: var(--s4); } .ask span, .ask kbd { display: none; } .ask { width: 40px; padding: 0; justify-content: center; } .mark span { display: none; } }
 @media (min-width: 960px) { .scroll-x { margin: 0; padding: 0 0 8px; } .actionbar { bottom: 16px !important; } }
 .composer > *, .studio > *, .today-grid > *, .grid > * { min-width: 0; }
+
+.promptgen { margin-bottom: 14px; padding: 12px; border-radius: 14px; background: rgba(212, 175, 55, 0.05); box-shadow: inset 0 0 0 1px var(--brass-line); }
