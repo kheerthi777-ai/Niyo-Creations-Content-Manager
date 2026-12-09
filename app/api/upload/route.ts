@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const file = form.get("file");
   const link = String(form.get("link") ?? "").trim();
-  const onlyIgPosts = form.get("all") !== "1";
+  const onlyIgPosts = form.get("igonly") === "1";
 
   let buf: ArrayBuffer;
   let name: string;
