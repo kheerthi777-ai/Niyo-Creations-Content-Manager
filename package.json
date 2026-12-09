@@ -10,10 +10,14 @@
   },
   "dependencies": {
     "@vercel/blob": "0.27.3",
+    "exceljs": "4.4.0",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.89.0",
+    "mp4-muxer": "^5.2.2",
     "next": "15.5.9",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "exceljs": "4.4.0"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/node": "22.15.3",

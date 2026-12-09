@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { del, list, put } from "@vercel/blob";
 import type { Post } from "./types";
+import { normalizePost } from "./normalize";
 
 // Storage: Vercel Blob in the cloud, a local ./.data folder in development.
 // Each save writes a new uniquely named JSON file and removes the older ones, so reads
@@ -41,6 +42,7 @@ export async function listPosts(): Promise<Post[]> {
       files.filter((f) => f.endsWith(".json")).map(async (f) => JSON.parse(await fs.readFile(path.join(dir, f), "utf8"))),
     );
   }
+  posts = posts.map(normalizePost);
   return posts.sort((a, b) => dayNum(a.day) - dayNum(b.day) || a.id.localeCompare(b.id));
 }
 
@@ -54,10 +56,10 @@ export async function getPost(id: string): Promise<Post | null> {
     const blobs = await listAll(`posts/${id}/`);
     if (!blobs.length) return null;
     blobs.sort((a, b) => +b.uploadedAt - +a.uploadedAt);
-    return (await fetch(blobs[0].url, { cache: "no-store" })).json();
+    return normalizePost(await (await fetch(blobs[0].url, { cache: "no-store" })).json());
   }
   try {
-    return JSON.parse(await fs.readFile(path.join(LOCAL, "posts", `${id}.json`), "utf8"));
+    return normalizePost(JSON.parse(await fs.readFile(path.join(LOCAL, "posts", `${id}.json`), "utf8")));
   } catch {
     return null;
   }
@@ -116,3 +118,36 @@ export async function readLocalFile(rel: string): Promise<Buffer | null> {
   if (!full.startsWith(LOCAL + path.sep)) return null;
   return fs.readFile(full).catch(() => null);
 }
+
+// Generic JSON documents (brand settings, encrypted channel tokens, caches), versioned the same way as posts.
+export async function getDoc<T>(key: string): Promise<T | null> {
+  if (useBlob()) {
+    const blobs = await listAll(`docs/${key}/`);
+    if (!blobs.length) return null;
+    blobs.sort((a, b) => +b.uploadedAt - +a.uploadedAt);
+    return (await fetch(blobs[0].url, { cache: "no-store" })).json();
+  }
+  try {
+    return JSON.parse(await fs.readFile(path.join(LOCAL, "docs", `${key}.json`), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDoc<T>(key: string, value: T): Promise<T> {
+  if (useBlob()) {
+    const old = await listAll(`docs/${key}/`);
+    await put(`docs/${key}/${Date.now()}.json`, JSON.stringify(value), {
+      access: "public",
+      contentType: "application/json",
+      addRandomSuffix: true,
+    });
+    if (old.length) await del(old.map((b) => b.url));
+  } else {
+    await fs.mkdir(path.join(LOCAL, "docs"), { recursive: true });
+    await fs.writeFile(path.join(LOCAL, "docs", `${key}.json`), JSON.stringify(value, null, 2));
+  }
+  return value;
+}
+
+export const cloudStorage = useBlob;
