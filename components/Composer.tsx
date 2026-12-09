@@ -34,6 +34,8 @@ export default function Composer({ id }: { id: string }) {
   const [busy, setBusy] = useState("");
   const [pending, setPending] = useState(0);
   const [stamp, setStamp] = useState(0);
+  const [want, setWant] = useState("");
+  const [crafted, setCrafted] = useState("");
   const { data: brand, setData: setBrand } = useData<BrandSettings>("/api/brand");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Post | null>(null);
@@ -109,6 +111,20 @@ export default function Composer({ id }: { id: string }) {
     latest.current = p;
     setStamp(Date.now());
     if (rating === 1) toast("Kept. This image now teaches the look.");
+  }
+
+  async function craftPrompt() {
+    if (!post || !want.trim()) return toast("Describe the look you want first.", true);
+    setBusy("prompt");
+    try {
+      const r = await api<{ prompt: string; provider: string }>("/api/lotus/prompt", { method: "POST", json: { want, presetId: post.presetId ?? brand?.activePresetId, headline: post.headline } });
+      setCrafted(r.prompt);
+      if (r.provider === "template") toast("No text model answered, so this is a template. Edit it freely.");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't write the prompt", true);
+    } finally {
+      setBusy("");
+    }
   }
 
   async function adapt() {
@@ -249,6 +265,29 @@ export default function Composer({ id }: { id: string }) {
                 </button>
               ))}
               <Link className="chip brass" href="/brand">Train looks</Link>
+            </div>
+            <div className="promptgen">
+              <label className="field">
+                <span>Prompt helper <span className="count">say the look, get a refined prompt</span></span>
+                <textarea className="input" style={{ minHeight: 56 }} value={want} onChange={(e) => setWant(e.target.value)} placeholder="Slow Sunday morning, tea and a lotus on linen, lots of calm space" />
+              </label>
+              <div className="row" style={{ margin: "10px 0" }}>
+                <button className="btn sm" onClick={craftPrompt} disabled={busy === "prompt"}>
+                  {busy === "prompt" ? <span className="spin" /> : <Wand2 size={14} />} Refine prompt
+                </button>
+              </div>
+              {crafted && (
+                <>
+                  <label className="field">
+                    <span>Refined prompt (edit freely) <span className="count">{crafted.length}</span></span>
+                    <textarea className="input" style={{ minHeight: 120 }} value={crafted} onChange={(e) => setCrafted(e.target.value)} />
+                  </label>
+                  <div className="row" style={{ margin: "10px 0" }}>
+                    <button className="btn sm" onClick={() => { navigator.clipboard.writeText(crafted); toast("Prompt copied."); }}><Copy size={14} /> Copy</button>
+                    <button className="btn primary sm" onClick={() => { edit({ imagePrompt: crafted }, true); toast("Moved into Scene. Run it when ready."); }}>Use as scene</button>
+                  </div>
+                </>
+              )}
             </div>
             <label className="field">
               <span>Scene <span className="count">{activePreset ? `+ ${activePreset.name} look` : ""}</span></span>
