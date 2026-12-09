@@ -28,6 +28,7 @@ export interface Suggestion {
 // Lotus suggests the next posts: reads upcoming festivals, current trends, what's already planned,
 // and the brand voice, then proposes ideas with a reason for each.
 export async function POST(req: Request) {
+  const started = Date.now();
   const { focus = "", count = 6, festivalId, trend } = await req.json().catch(() => ({}));
   const [b, posts, pulse] = await Promise.all([getBrand(), listPosts(), getDoc<{ google: TrendItem[] }>("pulse-cache")]);
   const fests = upcomingFestivals(new Date(), 45);
@@ -44,7 +45,12 @@ ${festivalId ? `Focus all ideas on the moment with id ${festivalId}.` : ""}${tre
 Suggest ${count} posts. Mix formats (single image, carousel, reel/video, story, text-first for LinkedIn/X). Mix pillars. Hooks should break the scroll ("Are you living, or on autopilot?" energy). No medical claims.
 Return JSON {"ideas":[{"headline": max 8 words for the image, "kicker": 1-3 word label, "subline": max 18 words, "hook": first line of caption, "caption": 60-120 word Instagram caption ending with the CTA, "hashtags": 8-12 hashtags, "imagePrompt": vivid photographic scene, no text in image, "kind": one of image|carousel|video|story|text, "channels": array from [instagram,facebook,linkedin,x,threads,youtube,youtube_community], "date": YYYY-MM-DD suggested publish date within the next 30 days, "why": one sentence on why this will work now, "festivalId": id if tied to a moment else null, "pillar": one of the pillars, "score": 1-100 predicted resonance}]}`;
   try {
-    const { data, provider } = await generateJson<{ ideas: Suggestion[] }>(prompt);
+    const { data, provider } = await generateJson<{ ideas: Suggestion[] }>(
+      prompt,
+      undefined,
+      // Leave time for the offline fallback below; the route is cut off at 60s.
+      Math.max(5_000, 52_000 - (Date.now() - started)),
+    );
     return Response.json({ ideas: (data.ideas ?? []).slice(0, count), provider });
   } catch (e) {
     // Offline fallback: festival-led ideas so the screen is never empty.
