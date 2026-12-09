@@ -1,4 +1,20 @@
-import { Cormorant_Garamond, Instrument_Sans } from "next/font/google";
+import localFont from "next/font/local";
 
-export const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
-export const ui = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-ui", display: "swap" });
+// Self-hosted (same files the post renderer uses), so builds never depend on Google Fonts being reachable.
+export const display = localFont({
+  src: [
+    { path: "../assets/fonts/CormorantGaramond-SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "../assets/fonts/CormorantGaramond-SemiBoldItalic.ttf", weight: "600", style: "italic" },
+  ],
+  variable: "--font-display",
+  display: "swap",
+});
+
+export const ui = localFont({
+  src: [
+    { path: "../assets/fonts/Inter-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../assets/fonts/Inter-SemiBold.ttf", weight: "600", style: "normal" },
+  ],
+  variable: "--font-ui",
+  display: "swap",
+});
