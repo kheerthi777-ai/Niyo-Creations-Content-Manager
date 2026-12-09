@@ -221,7 +221,7 @@ export default function Composer({ id }: { id: string }) {
           <section className="panel">
             <div className="eyebrow" style={{ marginBottom: 10 }}>The idea</div>
             <div className="stack">
-              <input className="input headline" value={post.headline} onChange={(e) => edit({ headline: e.target.value })} placeholder="Headline on the image" aria-label="Headline" />
+              <textarea className="input headline" rows={2} style={{ minHeight: 0, resize: "none", lineHeight: 1.1 }} value={post.headline} onChange={(e) => edit({ headline: e.target.value })} placeholder="Headline on the image" aria-label="Headline" />
               <div className="grid cols-2" style={{ gap: 10 }}>
                 <label className="field"><span>Label</span><input className="input" value={post.kicker} onChange={(e) => edit({ kicker: e.target.value })} /></label>
                 <label className="field"><span>Button</span><input className="input" value={post.cta} onChange={(e) => edit({ cta: e.target.value })} /></label>
