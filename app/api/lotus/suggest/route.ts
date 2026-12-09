@@ -59,7 +59,7 @@ Return JSON {"ideas":[{"headline": max 8 words for the image, "kicker": 1-3 word
       kind: f.weight === 3 ? "video" : "image",
       channels: ["instagram", "facebook", "linkedin"],
       date: f.date,
-      why: `${f.name} on ${f.date}: a moment your audience is already thinking about.`,
+      why: `${f.name} falls on ${new Date(f.date).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}, a moment your audience is already thinking about.`,
       festivalId: f.id,
       pillar: "Rituals & festivals",
       score: 60 + f.weight * 10,

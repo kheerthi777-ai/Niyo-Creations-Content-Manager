@@ -58,7 +58,7 @@ export function Ribbon({ posts, days = 21, onPick }: { posts: Post[]; days?: num
           data-today={i === 0 ? 1 : 0}
           data-weekend={d.getUTCDay() % 6 === 0 ? 1 : 0}
           onClick={() => (onPick ? onPick(ymd) : router.push(`/plan?day=${ymd}`))}
-          style={{ border: 0, color: "inherit", animation: `rise 420ms var(--ease-out) both`, animationDelay: `${i * 18}ms` }}
+          style={{ animation: `rise 420ms var(--ease-out) both`, animationDelay: `${i * 18}ms` }}
         >
           <span className="dow">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }).toUpperCase()}</span>
           <span className="dn">{d.getUTCDate()}</span>

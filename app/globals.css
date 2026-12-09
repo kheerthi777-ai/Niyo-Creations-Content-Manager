@@ -398,3 +398,15 @@ input[type="range"] { width: 100%; accent-color: var(--marigold); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* --- review fixes --- */
+.seg button { white-space: nowrap; }
+.chip svg { width: 14px; height: 14px; flex: none; }
+.chip .ch { color: inherit; }
+.day { color: var(--ink); border: 0; font: inherit; }
+.day[data-today="1"] { color: var(--royal); }
+.kpi b, .day .dn, .dial .readout b, .display.tnum, .cell .n, .score text { font-variant-numeric: lining-nums tabular-nums; }
+.kpis { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: var(--s6); }
+@media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, 1fr); gap: var(--s4); } .ask span, .ask kbd { display: none; } .ask { width: 40px; padding: 0; justify-content: center; } .mark span { display: none; } }
+@media (min-width: 960px) { .scroll-x { margin: 0; padding: 0 0 8px; } .actionbar { bottom: 16px !important; } }
+.composer > *, .studio > *, .today-grid > *, .grid > * { min-width: 0; }

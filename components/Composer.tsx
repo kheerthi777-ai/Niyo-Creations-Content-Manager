@@ -311,7 +311,7 @@ export default function Composer({ id }: { id: string }) {
             </div>
           </section>
 
-          <div className="row" style={{ position: "sticky", bottom: "calc(var(--dock-h) + 24px)", zIndex: 5, padding: 10, borderRadius: 999, background: "rgba(25,14,39,.88)", backdropFilter: "blur(14px)", boxShadow: "inset 0 0 0 1px var(--hair-2)", justifyContent: "space-between" }}>
+          <div className="row actionbar" style={{ position: "sticky", bottom: "calc(var(--dock-h) + 24px)", zIndex: 5, padding: 10, borderRadius: 999, background: "rgba(25,14,39,.88)", backdropFilter: "blur(14px)", boxShadow: "inset 0 0 0 1px var(--hair-2)", justifyContent: "space-between" }}>
             <div className="row">
               {post.status !== "approved" && post.status !== "scheduled" && post.status !== "published" && (
                 <button className="btn sm" onClick={() => edit({ status: "approved" }, true)}><Check size={14} /> Approve</button>
