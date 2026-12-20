@@ -50,7 +50,7 @@ export const CHANNELS: ChannelInfo[] = [
     short: "FB",
     limit: 63206,
     size: { w: 1080, h: 1350, label: "4:5 feed" },
-    kinds: ["image", "video", "text"],
+    kinds: ["image", "carousel", "video", "text"],
     mode: "api",
     env: ["META_APP_ID", "META_APP_SECRET"],
     oauth: true,

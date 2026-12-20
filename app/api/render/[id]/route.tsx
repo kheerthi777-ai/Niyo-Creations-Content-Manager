@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { brand } from "@/lib/brand";
 import { channel as channelInfo } from "@/lib/channels";
+import { slideView } from "@/lib/slides";
 import { getPost, readLocalFile } from "@/lib/store";
 import type { Channel, Layout, Post } from "@/lib/types";
 
@@ -228,9 +229,13 @@ function render(post: Post, bg: string | null, W: number, H: number, layout: Lay
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const post = await getPost(id);
-  if (!post) return new Response("Not found", { status: 404 });
+  const stored = await getPost(id);
+  if (!stored) return new Response("Not found", { status: 404 });
   const u = new URL(req.url);
+  // ?slide=n renders carousel slide n (0 is the cover).
+  const slide = Math.max(0, Number(u.searchParams.get("slide")) || 0);
+  const post = slideView(stored, slide);
+  if (!post) return new Response("No such slide", { status: 404 });
   const ch = u.searchParams.get("channel") as Channel | null;
   const size = ch ? channelInfo(ch)?.size : null;
   const W = Number(u.searchParams.get("w")) || size?.w || brand.post.width;
@@ -244,7 +249,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     fonts,
     headers: {
       "Cache-Control": "private, max-age=0, must-revalidate",
-      ...(download ? { "Content-Disposition": `attachment; filename="niraamaya-${post.id}${ch ? "-" + ch : ""}.png"` } : {}),
+      ...(download ? { "Content-Disposition": `attachment; filename="niraamaya-${post.id}${ch ? "-" + ch : ""}${slide ? "-" + (slide + 1) : ""}.png"` } : {}),
     },
   });
 }

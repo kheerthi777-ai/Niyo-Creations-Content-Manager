@@ -247,9 +247,25 @@ function ImportSheet({ onClose, onDone }: { onClose: () => void; onDone: () => v
           <h2 className="display" style={{ fontSize: 30 }}>Import the calendar</h2>
           <button type="button" className="btn ghost sm icon" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
-        <p className="soft">The Niyo playbook layout works as it is (Day, Phase, Platform, Format, Concept & Hook, Caption, Hashtags, Script, Image Prompt). Every row becomes a post on its channels: Reels become video posts, Carousels carousels, and so on.</p>
+        <p className="soft">The Niyo playbook layout works as it is (Day, Phase, Platform, Format, Concept & Hook, Caption, Hashtags, Script, Image Prompt). Every row becomes a post: Reels become video posts, Carousels become carousels with one slide per numbered point, and so on. Rows go to Instagram + Facebook unless you pick the Platform column below.</p>
         <label className="field"><span>Excel or CSV</span><input className="input" type="file" name="file" accept=".xlsx,.csv" /></label>
         <label className="field"><span>or a Google Sheets link (shared as anyone with the link)</span><input className="input" type="url" name="link" placeholder="https://docs.google.com/spreadsheets/…" /></label>
+        <details className="stack" open>
+          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Launch week options</summary>
+          <p className="muted" style={{ fontSize: 12.5 }}>For the Niraamaya launch: tab &ldquo;Discovery&rdquo;, 7 days, Day 1 on 21 December, Instagram + Facebook, scheduled at each channel&rsquo;s best time.</p>
+          <div className="grid cols-2" style={{ gap: 10 }}>
+            <label className="field"><span>Only the tab named</span><input className="input" name="sheet" placeholder="Discovery" /></label>
+            <label className="field"><span>First how many days</span><input className="input" name="days" type="number" min={1} max={60} placeholder="All" /></label>
+            <label className="field"><span>Day 1 falls on</span><input className="input" name="start" type="date" /></label>
+            <label className="field"><span>Post to</span>
+              <select className="input" name="channels" defaultValue="igfb">
+                <option value="igfb">Instagram + Facebook</option>
+                <option value="sheet">The sheet&rsquo;s Platform column</option>
+              </select>
+            </label>
+          </div>
+          <label className="row" style={{ fontSize: 13, color: "var(--ink-2)" }}><input type="checkbox" name="schedule" value="1" defaultChecked /> Schedule each post at its channel&rsquo;s best time that day (needs &ldquo;Day 1 falls on&rdquo;)</label>
+        </details>
         <label className="row" style={{ fontSize: 13, color: "var(--ink-2)" }}><input type="checkbox" name="igonly" value="1" /> Only Instagram single-image posts (v1 behaviour)</label>
         <button className="btn primary" disabled={busy}>{busy ? <span className="spin" /> : <FileSpreadsheet size={16} />} Import</button>
         {msg && <div className="note">{msg}</div>}
