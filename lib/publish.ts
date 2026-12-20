@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { appUrl } from "./auth";
-import { channel } from "./channels";
+import { captionFor } from "./caption";
+import { isCarousel, slideCount } from "./slides";
 import { saveImage, savePost } from "./store";
 import type { Channel, Post, Variant } from "./types";
 import { getTokens, setTokens, type Tokens } from "./vault";
@@ -15,23 +16,16 @@ type Result = { id: string; url?: string };
 // ---------- media ----------
 
 /** Renders the post for a channel and stores it as a public JPEG (Instagram accepts only JPEG). */
-export async function mediaFor(post: Post, ch: Channel, origin: string): Promise<{ url: string; buf: Buffer }> {
-  const res = await fetch(`${origin}/api/render/${post.id}?channel=${ch}&v=${Date.now()}`);
-  if (!res.ok) throw new Error(`Couldn't render the image (${res.status}).`);
+export async function mediaFor(post: Post, ch: Channel, origin: string, slide = 0): Promise<{ url: string; buf: Buffer }> {
+  const res = await fetch(`${origin}/api/render/${post.id}?channel=${ch}${slide ? `&slide=${slide}` : ""}&v=${Date.now()}`);
+  if (!res.ok) throw new Error(`Couldn't render ${slide ? `slide ${slide + 1}` : "the image"} (${res.status}).`);
   const png = Buffer.from(await res.arrayBuffer());
   const jpg = await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
-  const url = await saveImage(`publish-${post.id}-${ch}`, jpg, "image/jpeg");
+  const url = await saveImage(`publish-${post.id}-${ch}${slide ? `-s${slide}` : ""}`, jpg, "image/jpeg");
   return { url: url.startsWith("/") ? origin + url : url, buf: jpg };
 }
 
-function text(v: Variant, ch: Channel) {
-  const tags = v.hashtags?.trim();
-  const style = channel(ch).hashtagStyle;
-  const body = v.text.trim();
-  if (!tags || style === "none") return body;
-  if (style === "few") return `${body}\n\n${tags.split(/\s+/).filter((t) => t.startsWith("#")).slice(0, 4).join(" ")}`;
-  return `${body}\n\n${tags}`;
-}
+const text = (v: Variant, ch: Channel) => captionFor(v, ch);
 
 async function j(res: Response) {
   const body = await res.json().catch(() => ({}));
@@ -79,6 +73,16 @@ async function instagram(post: Post, v: Variant, origin: string): Promise<Result
   if (post.kind === "video" || (post.kind === "story" && post.videoUrl)) {
     if (!post.videoUrl) throw new Error("This post has no video yet. Make one in Motion first.");
     params = { media_type: post.kind === "story" ? "STORIES" : "REELS", video_url: post.videoUrl, caption, share_to_feed: "true" };
+  } else if (isCarousel(post)) {
+    // Carousel: one child container per slide (cover first), then the album container.
+    const children: string[] = [];
+    for (let i = 0; i < slideCount(post); i++) {
+      const { url } = await mediaFor(post, "instagram", origin, i);
+      const child = await j(await fetch(`${GRAPH()}/${m.igUser}/media`, { method: "POST", body: new URLSearchParams({ image_url: url, is_carousel_item: "true", access_token: m.token }) }));
+      children.push(child.id);
+    }
+    for (const id of children) await igWait(id, m.token);
+    params = { media_type: "CAROUSEL", children: children.join(","), caption };
   } else {
     const { url } = await mediaFor(post, "instagram", origin);
     params = post.kind === "story" ? { media_type: "STORIES", image_url: url } : { image_url: url, caption };
@@ -101,6 +105,15 @@ async function facebook(post: Post, v: Variant, origin: string): Promise<Result>
     out = await j(await fetch(`${GRAPH()}/${m.pageId}/videos`, { method: "POST", body: new URLSearchParams({ file_url: post.videoUrl, description: message, access_token: m.pageToken }) }));
   } else if (post.kind === "text") {
     out = await j(await fetch(`${GRAPH()}/${m.pageId}/feed`, { method: "POST", body: new URLSearchParams({ message, access_token: m.pageToken }) }));
+  } else if (isCarousel(post)) {
+    // Multi-photo post: upload each slide unpublished, then one feed post that attaches them all.
+    const body = new URLSearchParams({ message, access_token: m.pageToken });
+    for (let i = 0; i < slideCount(post); i++) {
+      const { url } = await mediaFor(post, "facebook", origin, i);
+      const photo = await j(await fetch(`${GRAPH()}/${m.pageId}/photos`, { method: "POST", body: new URLSearchParams({ url, published: "false", access_token: m.pageToken }) }));
+      body.set(`attached_media[${i}]`, JSON.stringify({ media_fbid: photo.id }));
+    }
+    out = await j(await fetch(`${GRAPH()}/${m.pageId}/feed`, { method: "POST", body }));
   } else {
     const { url } = await mediaFor(post, "facebook", origin);
     out = await j(await fetch(`${GRAPH()}/${m.pageId}/photos`, { method: "POST", body: new URLSearchParams({ url, message, access_token: m.pageToken }) }));

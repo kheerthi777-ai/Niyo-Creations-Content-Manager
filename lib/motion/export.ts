@@ -113,17 +113,30 @@ export async function exportMp4(spec: MotionSpec, opts: { audio?: AudioClip; onP
       .then((r) => Boolean(r.supported))
       .catch(() => false);
   }
+  // This browser can't encode AAC (Firefox, Chrome on Linux): record in real time instead, which
+  // keeps the song. Before, the reel was exported silently without it.
+  if (opts.audio && !audioOk) return recordRealtime(spec, canvas, ctx, T, opts);
 
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: "avc", width: spec.w, height: spec.h, frameRate: spec.fps },
     ...(audioOk ? { audio: { codec: "aac", sampleRate: 48000, numberOfChannels: 2 } } : {}),
     fastStart: "in-memory",
+    // AAC encoders can start a little after 0 (encoder priming); with the default "strict" the
+    // muxer threw on the first audio chunk inside the encoder callback, so every reel lost its sound.
+    firstTimestampBehavior: "offset",
   });
 
   let failed: Error | null = null;
+  let audioChunks = 0;
   const enc = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    output: (chunk, meta) => {
+      try {
+        muxer.addVideoChunk(chunk, meta);
+      } catch (e) {
+        failed = e as Error;
+      }
+    },
     error: (e) => (failed = e as Error),
   });
   enc.configure({ codec, width: spec.w, height: spec.h, bitrate: 8e6, framerate: spec.fps, latencyMode: "quality" });
@@ -146,7 +159,17 @@ export async function exportMp4(spec: MotionSpec, opts: { audio?: AudioClip; onP
 
   if (audioOk && opts.audio) {
     const { out, frames } = audioSlice(opts.audio, T);
-    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => (failed = e as Error) });
+    const aenc = new AudioEncoder({
+      output: (c, m) => {
+        try {
+          muxer.addAudioChunk(c, m);
+          audioChunks++;
+        } catch (e) {
+          failed = e as Error;
+        }
+      },
+      error: (e) => (failed = e as Error),
+    });
     aenc.configure({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 });
     const chunk = 4800;
     for (let i = 0; i < frames; i += chunk) {
@@ -159,6 +182,8 @@ export async function exportMp4(spec: MotionSpec, opts: { audio?: AudioClip; onP
       ad.close();
     }
     await aenc.flush();
+    // Never hand back a silent reel when a song was chosen.
+    if (failed || audioChunks === 0) return recordRealtime(spec, canvas, ctx, T, opts);
   }
   if (failed) throw failed;
   muxer.finalize();
@@ -169,26 +194,39 @@ export async function exportMp4(spec: MotionSpec, opts: { audio?: AudioClip; onP
 async function recordRealtime(spec: MotionSpec, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, T: number, opts: { audio?: AudioClip; onProgress?: (p: number) => void }) {
   const stream = canvas.captureStream(spec.fps);
   let actx: AudioContext | null = null;
+  let startAudio = () => {};
   if (opts.audio) {
     actx = new AudioContext();
+    // Created after awaits, outside the tap, so browsers start it suspended (silent) unless resumed.
+    await actx.resume().catch(() => {});
     const dest = actx.createMediaStreamDestination();
     const src = actx.createBufferSource();
     src.buffer = opts.audio.buffer;
     const g = actx.createGain();
     src.connect(g).connect(dest);
-    g.gain.setValueAtTime(0, actx.currentTime);
-    g.gain.linearRampToValueAtTime(1, actx.currentTime + 0.6);
-    g.gain.setValueAtTime(1, actx.currentTime + T - 0.6);
-    g.gain.linearRampToValueAtTime(0, actx.currentTime + T);
-    src.start(0, opts.audio.offset, T);
     dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+    const a = actx;
+    const clip = opts.audio;
+    startAudio = () => {
+      const now = a.currentTime;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(1, now + 0.6);
+      g.gain.setValueAtTime(1, now + T - 0.6);
+      g.gain.linearRampToValueAtTime(0, now + T);
+      src.start(now, clip.offset, T);
+    };
   }
-  const type = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "video/webm";
+  const withAudio = stream.getAudioTracks().length > 0;
+  const types = withAudio
+    ? ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1,opus", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+  const type = types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "video/webm";
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
   const parts: Blob[] = [];
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   const done = new Promise<void>((r) => (rec.onstop = () => r()));
   rec.start(250);
+  startAudio();
   const t0 = performance.now();
   await new Promise<void>((resolve) => {
     const tick = async () => {

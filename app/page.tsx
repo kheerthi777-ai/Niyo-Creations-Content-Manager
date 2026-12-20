@@ -4,13 +4,14 @@ import { ArrowUpRight, Clapperboard, RefreshCw, Sparkles, Wand2 } from "lucide-r
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import ByHand from "@/components/ByHand";
 import MuhuratDial from "@/components/MuhuratDial";
 import { TopBar } from "@/components/Shell";
 import { Ribbon, Row, Score } from "@/components/Bits";
 import { ChannelGlyph } from "@/components/glyphs";
 import { baselineGrid } from "@/lib/besttime";
 import { CHANNELS, channel } from "@/lib/channels";
-import { api, daysUntil, fmtWhen, istYmd, shineMove, toast, usePosts } from "@/lib/client";
+import { api, daysUntil, fmtWhen, istYmd, shineMove, toast, useData, usePosts } from "@/lib/client";
 import { festivalsOn, upcomingFestivals } from "@/lib/festivals";
 import { enabledChannels, nextSchedule } from "@/lib/normalize";
 import type { Channel, Post } from "@/lib/types";
@@ -29,7 +30,8 @@ export default function TodayPage() {
 }
 
 function Today() {
-  const { data: posts = [] } = usePosts();
+  const { data: posts = [], setData: setPosts } = usePosts();
+  const { data: ready } = useData<{ channels: Record<Channel, { ready: boolean }> }>("/api/channels");
   const router = useRouter();
   const params = useSearchParams();
   const [ch, setCh] = useState<Channel>("instagram");
@@ -51,6 +53,19 @@ function Today() {
       .filter(([, v]) => v?.enabled && v.scheduledAt && istYmd(v.scheduledAt) === today)
       .map(([c, v]) => ({ post: p, ch: c as Channel, at: v!.scheduledAt! })),
   );
+  // Due within the next 24 hours (or up to 2 days late) on a channel that can't post by itself yet.
+  const byHand = posts
+    .flatMap((p) =>
+      (Object.entries(p.variants ?? {}) as [Channel, NonNullable<Post["variants"]>[Channel]][])
+        .filter(([c, v]) => v?.enabled && v.scheduledAt && v.status !== "published" && v.status !== "off" && !ready?.channels?.[c]?.ready)
+        .filter(([, v]) => {
+          const dt = Date.parse(v!.scheduledAt!) - now.getTime();
+          return dt < 864e5 && dt > -2 * 864e5;
+        })
+        .map(([c, v]) => ({ post: p, ch: c, at: v!.scheduledAt! })),
+    )
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const replacePost = (p: Post) => setPosts((cur) => (cur ?? []).map((x) => (x.id === p.id ? p : x)));
   const needs = posts.filter((p) => p.status === "draft" || p.status === "failed" || p.status === "idea");
   const week = scheduled.filter((p) => Date.parse(nextSchedule(p)!) - now.getTime() < 7 * 864e5).length;
   const grid = useMemo(() => baselineGrid(ch), [ch]);
@@ -169,6 +184,36 @@ function Today() {
           />
         </section>
       </div>
+
+      {byHand.length > 0 && (
+        <section className="panel brass" style={{ margin: "28px 0" }}>
+          <div className="panel-head">
+            <div>
+              <div className="eyebrow">Ready to post</div>
+              <h2 className="display" style={{ fontSize: 26 }}>Post these yourself</h2>
+            </div>
+            <Link href="/channels" className="muted" style={{ fontSize: 13 }}>Turn on auto-posting</Link>
+          </div>
+          <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Copy the caption, share the media to the app, then tap Posted so it never goes out twice.</p>
+          <div className="list">
+            {byHand.map(({ post: p, ch: c, at }) => (
+              <div key={`${p.id}-${c}`} className="item" style={{ gridTemplateColumns: "52px 1fr", alignItems: "start" }}>
+                {p.kind === "video" && p.videoUrl ? <video src={p.videoUrl} muted playsInline style={{ width: 52, height: 64, borderRadius: 8, objectFit: "cover" }} /> : <img src={`/api/render/${p.id}?channel=${c}&w=270&h=338&v=${encodeURIComponent(p.updatedAt)}`} alt="" loading="lazy" />}
+                <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+                  <Link href={`/create/${p.id}`} style={{ minWidth: 0 }}>
+                    <b>{p.headline}</b>
+                    <small className="row" style={{ gap: 6 }}>
+                      <span className="ch"><ChannelGlyph id={c} /></span>
+                      {channel(c).name} · {Date.parse(at) < now.getTime() ? `due ${fmtWhen(at)}` : fmtWhen(at)}
+                    </small>
+                  </Link>
+                  <ByHand post={p} ch={c} onChange={replacePost} compact />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section style={{ margin: "28px 0" }}>
         <div className="panel-head">

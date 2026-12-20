@@ -35,6 +35,12 @@ export interface Variant {
   error?: string;
 }
 
+/** One extra carousel slide after the cover. Text-only slides use the quote layout. */
+export interface Slide {
+  text: string;
+  bgUrl?: string;
+}
+
 export interface ImageRun {
   id: string;
   url: string;
@@ -80,6 +86,8 @@ export interface Post {
   festivalId?: string;
   source?: "calendar" | "suggestion" | "manual" | "festival" | "trend";
   variants?: Partial<Record<Channel, Variant>>;
+  /** Carousel slides after the cover (the cover is the post itself). Instagram takes up to 10 in all. */
+  slides?: Slide[];
 }
 
 export const EDITABLE_KEYS = [
@@ -105,6 +113,7 @@ export const EDITABLE_KEYS = [
   "phase",
   "concept",
   "runs",
+  "slides",
 ] as const satisfies readonly (keyof Post)[];
 
 export type EditableFields = Pick<Post, (typeof EDITABLE_KEYS)[number]>;

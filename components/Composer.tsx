@@ -4,13 +4,22 @@ import { ArrowLeft, Check, Clapperboard, Clock, Copy, Dice5, Download, Heart, Lo
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import ByHand from "@/components/ByHand";
 import { ChannelGlyph, LotusMark } from "@/components/glyphs";
 import { CHANNELS, channel } from "@/lib/channels";
 import { api, fmtWhen, toast, useData } from "@/lib/client";
 import { festivalById } from "@/lib/festivals";
-import type { BrandSettings, Channel, Layout, Post, Variant } from "@/lib/types";
+import { MAX_SLIDES, slidesFromCaption } from "@/lib/slides";
+import type { BrandSettings, Channel, Layout, Post, PostKind, Slide, Variant } from "@/lib/types";
 
 type Slot = { at: string; score: number; label: string };
+const KINDS: { id: PostKind; label: string }[] = [
+  { id: "image", label: "Image" },
+  { id: "carousel", label: "Carousel" },
+  { id: "video", label: "Reel" },
+  { id: "story", label: "Story" },
+  { id: "text", label: "Text" },
+];
 const LAYOUTS: { id: Layout; label: string }[] = [
   { id: "frame", label: "Frame" },
   { id: "fullbleed", label: "Full bleed" },
@@ -82,6 +91,17 @@ export default function Composer({ id }: { id: string }) {
     if (!post) return;
     const v = post.variants?.[ch] ?? { enabled: true, text: post.caption, hashtags: post.hashtags, status: "draft" as const };
     edit({ variants: { ...post.variants, [ch]: { ...v, ...patch } } });
+  }
+
+  function posted(p: Post) {
+    if (timer.current) clearTimeout(timer.current);
+    latest.current = p;
+    setPost(p);
+    setStamp(Date.now());
+  }
+
+  function setSlides(slides: Slide[]) {
+    edit({ slides: slides.slice(0, MAX_SLIDES - 1) });
   }
 
   async function runImages(count: number, base = post, opts: { seed?: number } = {}) {
@@ -250,6 +270,49 @@ export default function Composer({ id }: { id: string }) {
 
           <section className="panel">
             <div className="panel-head" style={{ marginBottom: 12 }}>
+              <div className="eyebrow">Format</div>
+              <div className="seg" role="tablist" aria-label="Format">
+                {KINDS.map((k) => (
+                  <button key={k.id} data-on={(post.kind ?? "image") === k.id ? 1 : 0} onClick={() => edit({ kind: k.id }, true)}>{k.label}</button>
+                ))}
+              </div>
+            </div>
+            {post.kind === "carousel" ? (
+              <div className="stack" style={{ gap: 10 }}>
+                <p className="muted" style={{ fontSize: 13 }}>Slide 1 is the image below. Each slide after it is a card in the brand type. Instagram takes up to {MAX_SLIDES} slides; Facebook posts them as a photo album.</p>
+                {(post.slides ?? []).map((sl, i) => (
+                  <div key={i} className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+                    <img src={`/api/render/${post.id}?channel=instagram&slide=${i + 1}&w=216&h=270&v=${encodeURIComponent(v)}`} alt={`Slide ${i + 2}`} style={{ width: 72, height: 90, borderRadius: 8, objectFit: "cover", flex: "none" }} />
+                    <label className="field" style={{ flex: 1 }}>
+                      <span>Slide {i + 2}</span>
+                      <textarea className="input" style={{ minHeight: 56 }} value={sl.text} onChange={(e) => setSlides((post.slides ?? []).map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+                    </label>
+                    <button className="btn ghost sm icon danger" aria-label={`Remove slide ${i + 2}`} onClick={() => setSlides((post.slides ?? []).filter((_, j) => j !== i))}><Trash2 size={15} /></button>
+                  </div>
+                ))}
+                <div className="row">
+                  <button className="btn sm" disabled={(post.slides?.length ?? 0) >= MAX_SLIDES - 1} onClick={() => setSlides([...(post.slides ?? []), { text: "" }])}>Add slide</button>
+                  <button
+                    className="btn sm"
+                    onClick={() => {
+                      const pts = slidesFromCaption(post.caption);
+                      if (!pts.length) return toast("The caption has no numbered list (1. … 2. …) to split.", true);
+                      setSlides(pts.map((text) => ({ text })));
+                      toast(`${pts.length} slides made from the caption's list.`);
+                    }}
+                  >
+                    <Wand2 size={14} /> Slides from caption
+                  </button>
+                </div>
+                {!post.slides?.length && <p className="muted" style={{ fontSize: 12.5 }}>With no slides it goes out as a single image.</p>}
+              </div>
+            ) : post.kind === "video" ? (
+              <p className="muted" style={{ fontSize: 13 }}>{post.videoUrl ? "The reel is attached (see the previews)." : "No video yet. Make the reel in Motion, then it attaches here."} <Link href={`/motion?mode=loop&post=${post.id}`} style={{ color: "var(--marigold)" }}>Open Motion</Link></p>
+            ) : null}
+          </section>
+
+          <section className="panel">
+            <div className="panel-head" style={{ marginBottom: 12 }}>
               <div className="eyebrow">Visual</div>
               <div className="seg" role="tablist" aria-label="Layout">
                 {LAYOUTS.map((l) => (
@@ -345,7 +408,7 @@ export default function Composer({ id }: { id: string }) {
             </div>
             <div className="stack">
               {enabled.map((c) => (
-                <VariantCard key={c.id} post={post} ch={c.id} onChange={(patch) => editVariant(c.id, patch)} onPublish={() => publishNow(c.id)} busy={busy === `pub-${c.id}`} />
+                <VariantCard key={c.id} post={post} ch={c.id} onChange={(patch) => editVariant(c.id, patch)} onPublish={() => publishNow(c.id)} onPosted={posted} busy={busy === `pub-${c.id}`} />
               ))}
             </div>
           </section>
@@ -385,7 +448,7 @@ export default function Composer({ id }: { id: string }) {
   );
 }
 
-function VariantCard({ post, ch, onChange, onPublish, busy }: { post: Post; ch: Channel; onChange: (p: Partial<Variant>) => void; onPublish: () => void; busy: boolean }) {
+function VariantCard({ post, ch, onChange, onPublish, onPosted, busy }: { post: Post; ch: Channel; onChange: (p: Partial<Variant>) => void; onPublish: () => void; onPosted: (p: Post) => void; busy: boolean }) {
   const info = channel(ch);
   const v = post.variants![ch]!;
   const { data } = useData<Record<string, { slots: Slot[] }>>(`/api/besttime?channel=${ch}&exclude=${post.id}${post.date ? `&date=${post.date}` : ""}`);
@@ -413,7 +476,7 @@ function VariantCard({ post, ch, onChange, onPublish, busy }: { post: Post; ch: 
       </label>
       {info.hashtagStyle !== "none" && <input className="input" placeholder="#hashtags" value={v.hashtags ?? ""} onChange={(e) => onChange({ hashtags: e.target.value })} />}
       {published ? (
-        <div className="note">Published {fmtWhen(v.publishedAt)} {v.publishedUrl && <a href={v.publishedUrl} target="_blank" rel="noreferrer" style={{ color: "var(--marigold)" }}>View ↗</a>}</div>
+        <div className="note"><ByHand post={post} ch={ch} onChange={onPosted} /></div>
       ) : (
         <>
           <div className="row" style={{ gap: 6 }}>
@@ -431,6 +494,12 @@ function VariantCard({ post, ch, onChange, onPublish, busy }: { post: Post; ch: 
             </button>
           </div>
           {v.error && <div className="note err">{v.error}</div>}
+          {info.mode === "api" && (
+            <div className="stack" style={{ gap: 6, paddingTop: 4, borderTop: "1px solid var(--hair)" }}>
+              <span className="muted" style={{ fontSize: 12 }}>Or post it yourself from your phone</span>
+              <ByHand post={post} ch={ch} onChange={onPosted} compact />
+            </div>
+          )}
         </>
       )}
     </div>

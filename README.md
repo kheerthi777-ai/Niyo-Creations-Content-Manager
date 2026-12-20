@@ -11,6 +11,12 @@ Plan, create, animate and publish Niraamaya's content on every channel from one 
 - **Brand**: looks (style recipe, keep-out, moods, palette, locked seed, layout, kept references), Distill (Gemini reads kept images and rewrites the recipe), LoRA training on fal.ai, voice sliders, pillars, watch list.
 - **Channels**: per-channel status and exact setup steps, one-tap OAuth for Instagram + Facebook, LinkedIn, X and YouTube; Threads and Pinterest by token; YouTube Community in assisted mode (no public API).
 
+## Launch week (v2.1)
+- **Post by hand**: until Instagram and Facebook are connected, Today lists every post due in the next 24 hours under "Ready to post". Copy the caption, share the image, slides or reel straight to the app (or download them), then tap Posted. The scheduler skips anything marked posted, so nothing goes out twice. The same buttons sit under each channel in Create.
+- **Carousels**: pick Carousel in Create, then add slides or make them from the caption's numbered list. Instagram publishes them as a carousel (up to 10), Facebook as a photo album.
+- **Launch-week import**: in Plan's import, pick a tab, how many days, the date Day 1 falls on, Instagram + Facebook, and schedule each post at its channel's best time that day.
+- Includes the Lotus timeout fix (PR 7) and the Song to Reels sound fix (PR 9).
+
 ## Safety
 The studio is public, but connecting accounts, publishing and the scheduler need `STUDIO_PASSCODE`. Without it nothing can post. Tokens are stored AES-256-GCM encrypted with `STUDIO_SECRET`.
 
